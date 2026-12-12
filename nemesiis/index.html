@@ -30,6 +30,9 @@
   .note{background:#1a1410;border:1px solid #5a2420;border-radius:16px;padding:22px 24px}
   footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:620px){.row2{grid-template-columns:1fr}}
+  .rule{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.rule:first-child{border-top:0;padding-top:0;margin-top:0}
+  .rhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:12px}.rhead b{font-size:17px}
+  pre{background:#16171c;border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cdd0da;white-space:pre}
   .pill{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;display:inline-block;margin:4px 6px 0 0}
 </style>
 </head>
@@ -88,6 +91,108 @@
           <li class="g">Patching closes the door; it does not remove someone already inside</li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Detection rules (Sigma)</h2>
+    <p style="color:var(--mute);margin-bottom:6px">Behavioural rules — they detect the <b>result</b> of exploitation (web shell, RCE), not the request. No payload is included. Tune and baseline before alerting.</p>
+    <div class="card">
+      <div class="rule"><div class="rhead"><b>IIS worker spawns a shell / LOLBin</b><a href="rules/iis_w3wp_spawns_shell.yml" download>raw .yml</a></div><pre>title: IIS Worker Process Spawning a Shell or LOLBin
+id: 9034e896-0628-4226-aeeb-d00442243e0e
+status: experimental
+description: &gt;
+  Detects the IIS worker process (w3wp.exe) spawning a command interpreter or a common
+  reconnaissance / living-off-the-land binary. A web server should rarely launch these, so
+  it is a strong signal of web shell activity or exploitation of a server-side RCE such as
+  NemesIIS (CVE-2026-142748). Behavioural detection only; it contains no exploit string.
+references:
+  - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+  - https://alphaarun3.github.io/flawpath/nemesiis/
+author: FlawPath
+date: 2026/12/12
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    ParentImage|endswith: &#x27;\w3wp.exe&#x27;
+    Image|endswith:
+      - &#x27;\cmd.exe&#x27;
+      - &#x27;\powershell.exe&#x27;
+      - &#x27;\pwsh.exe&#x27;
+      - &#x27;\net.exe&#x27;
+      - &#x27;\net1.exe&#x27;
+      - &#x27;\whoami.exe&#x27;
+      - &#x27;\hostname.exe&#x27;
+      - &#x27;\ipconfig.exe&#x27;
+      - &#x27;\systeminfo.exe&#x27;
+      - &#x27;\tasklist.exe&#x27;
+      - &#x27;\reg.exe&#x27;
+      - &#x27;\bitsadmin.exe&#x27;
+      - &#x27;\certutil.exe&#x27;
+      - &#x27;\wmic.exe&#x27;
+  condition: selection
+falsepositives:
+  - Web applications that legitimately shell out. Baseline each server before alerting.
+level: high
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.execution
+  - attack.persistence
+  - attack.t1505.003</pre></div>
+      <div class="rule"><div class="rhead"><b>Script page written to the web root (possible web shell)</b><a href="rules/iis_webshell_file_drop.yml" download>raw .yml</a></div><pre>title: Script Page Written to IIS Web Root (Possible Web Shell)
+id: 604f53c1-5701-40d8-bc1a-9669301c8de4
+status: experimental
+description: &gt;
+  Detects creation of a server-executable page (.aspx/.ashx/.asmx/.asax/.ascx) inside an
+  IIS web content directory. After exploitation (for example NemesIIS, CVE-2026-142748)
+  attackers commonly drop a web shell here for persistence. Tune to your deployment process.
+references:
+  - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+  - https://alphaarun3.github.io/flawpath/nemesiis/
+author: FlawPath
+date: 2026/12/12
+logsource:
+  category: file_event
+  product: windows
+detection:
+  selection:
+    TargetFilename|contains: &#x27;\inetpub\wwwroot\&#x27;
+    TargetFilename|endswith:
+      - &#x27;.aspx&#x27;
+      - &#x27;.ashx&#x27;
+      - &#x27;.asmx&#x27;
+      - &#x27;.asax&#x27;
+      - &#x27;.ascx&#x27;
+  filter_deploy:
+    Image|endswith:
+      - &#x27;\msdeploy.exe&#x27;
+      - &#x27;\WaHostBootstrapper.exe&#x27;
+  condition: selection and not filter_deploy
+falsepositives:
+  - Legitimate deployments and CI/CD agents. Add their process paths to filter_deploy.
+level: medium
+tags:
+  - attack.persistence
+  - attack.t1505.003</pre></div>
+      <p style="color:var(--mute);font-size:14px;margin-top:6px">Rules folder on GitHub: <a href="https://github.com/Alphaarun3/flawpath/tree/main/nemesiis/rules">Alphaarun3/flawpath</a></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Indicators &amp; hunting</h2>
+    <div class="card">
+      <ul>
+        <li class="r"><b>w3wp.exe</b> (IIS worker) spawning <span class="k">cmd</span>, <span class="k">powershell</span>, <span class="k">whoami</span>, <span class="k">net</span>, <span class="k">certutil</span> or similar</li>
+        <li class="r">A command running <b>~1 second</b> after an ASP.NET page compiled</li>
+        <li class="r">New or modified <b>.aspx / .ashx</b> pages in <span class="k">\inetpub\wwwroot\</span></li>
+        <li class="a">Unexpected files in the <b>Temporary ASP.NET Files</b> directory</li>
+        <li class="a">Access to <b>web.config</b>, connection strings, or the <b>ASP.NET machine keys</b></li>
+        <li class="a">Activity linked to the <b>ARTEX</b> agentic offensive framework</li>
+      </ul>
+      <p style="color:var(--mute);font-size:14px;margin-top:10px">We do not republish or invent file hashes, IP addresses or ARTEX-specific indicators. The authoritative indicator list is in <a href="https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/">Microsoft's 11 December report</a>.</p>
     </div>
   </section>
 

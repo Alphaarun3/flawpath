@@ -1,0 +1,44 @@
+title: IIS Worker Process Spawning a Shell or LOLBin
+id: 9034e896-0628-4226-aeeb-d00442243e0e
+status: experimental
+description: >
+  Detects the IIS worker process (w3wp.exe) spawning a command interpreter or a common
+  reconnaissance / living-off-the-land binary. A web server should rarely launch these, so
+  it is a strong signal of web shell activity or exploitation of a server-side RCE such as
+  NemesIIS (CVE-2026-142748). Behavioural detection only; it contains no exploit string.
+references:
+  - https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/
+  - https://alphaarun3.github.io/flawpath/nemesiis/
+author: FlawPath
+date: 2026/12/12
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    ParentImage|endswith: '\w3wp.exe'
+    Image|endswith:
+      - '\cmd.exe'
+      - '\powershell.exe'
+      - '\pwsh.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\whoami.exe'
+      - '\hostname.exe'
+      - '\ipconfig.exe'
+      - '\systeminfo.exe'
+      - '\tasklist.exe'
+      - '\reg.exe'
+      - '\bitsadmin.exe'
+      - '\certutil.exe'
+      - '\wmic.exe'
+  condition: selection
+falsepositives:
+  - Web applications that legitimately shell out. Baseline each server before alerting.
+level: high
+tags:
+  - attack.initial-access
+  - attack.t1190
+  - attack.execution
+  - attack.persistence
+  - attack.t1505.003
