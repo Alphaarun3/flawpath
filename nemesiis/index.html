@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NemesIIS — Defender & Pentester Resources | FlawPath</title>
+<meta name="description" content="Detection, mitigation and hunting guidance for NemesIIS (CVE-2026-142748) and CVE-2026-105519. No exploit code — defender resources only.">
+<style>
+  :root{--bg:#101115;--card:#1d1e24;--line:#2d2f39;--ink:#F4F1EA;--mute:#A9ABB8;--red:#FF4B3E;--green:#4CC38A;--amber:#FFD84D;--blue:#5B9BFF}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:860px;margin:0 auto;padding:56px 22px 90px}
+  h1,h2{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.01em;line-height:1.1}
+  h1{font-size:clamp(34px,6vw,52px);margin:14px 0 6px}
+  h2{font-size:clamp(24px,4vw,32px);margin:0 0 16px}
+  .tag{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;letter-spacing:.04em;padding:6px 12px;border-radius:8px;text-transform:uppercase}
+  .sub{color:var(--mute);font-size:18px;margin-bottom:8px}
+  .cve{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--amber);font-weight:600}
+  section{margin-top:44px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-top:14px}
+  .card.red{border-color:#5a2420}.card.green{border-color:#23503a}
+  ul{list-style:none}
+  li{position:relative;padding:8px 0 8px 30px}
+  li::before{content:"";position:absolute;left:4px;top:16px;width:11px;height:11px;border-radius:50%;background:var(--blue)}
+  li.r::before{background:var(--red)}li.g::before{background:var(--green)}li.a::before{background:var(--amber)}
+  b{color:var(--ink)}.k{font-family:ui-monospace,Menlo,monospace;background:#282a33;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:14px}
+  a{color:var(--blue);text-decoration:none;border-bottom:1px solid #2f4a74}a:hover{border-bottom-color:var(--blue)}
+  .links a{display:block;padding:12px 0;border-bottom:1px solid var(--line)}
+  .links a span{display:block;color:var(--mute);font-size:14px;border:0}
+  .note{background:#1a1410;border:1px solid #5a2420;border-radius:16px;padding:22px 24px}
+  footer{margin-top:56px;padding-top:24px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:620px){.row2{grid-template-columns:1fr}}
+  .pill{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;display:inline-block;margin:4px 6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">Defender resources</span>
+  <h1>NemesIIS — detection &amp; mitigation</h1>
+  <p class="sub"><span class="cve">CVE-2026-142748</span> · critical remote code execution in ASP.NET on .NET Framework (Microsoft IIS)</p>
+  <p class="sub">Companion page for the FlawPath video. For defenders, blue teams and pentesters.</p>
+
+  <div class="note">
+    <h2 style="font-size:22px;margin-bottom:8px">No exploit code here</h2>
+    <p>This vulnerability is under active attack, ransomware included, and patching is still rolling out. We do not publish a working request, payload or proof-of-concept — that would help attackers more than defenders. This page lists what you can do to detect, block and recover, with links to the primary sources.</p>
+  </div>
+
+  <section>
+    <h2>Patch first</h2>
+    <div class="card green">
+      <ul>
+        <li class="g">Install <b>both</b> updates: <span class="cve">CVE-2026-142748</span> (NemesIIS) and <span class="cve">CVE-2026-105519</span> (a separate IIS vulnerability). One does not fix the other.</li>
+        <li class="g">Restart the <b>whole server</b> after patching. Restarting only IIS is not enough.</li>
+        <li class="a">Where patching lags, apply Microsoft's interim mitigations from the guidance linked below.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Detect</h2>
+    <div class="card">
+      <ul>
+        <li>Focus on <b>ASP.NET on .NET Framework (3.5 and 4.x)</b> servers that use <b>runtime compilation</b>. Modern .NET Core and .NET 5+ are not affected by this vulnerability.</li>
+        <li>Enable and review the <b>Microsoft Defender</b> detections named in Microsoft's 11 December report.</li>
+        <li>Remember the shape of the attack: it arrives in a <b>single unauthenticated web request</b>, with no login and no user interaction.</li>
+        <li>On a compromised host, researchers observed a command run about <b>one second</b> after a malicious page compiled, and automated agents exploring for roughly <b>21 minutes</b>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hunt &amp; contain</h2>
+    <div class="row2">
+      <div class="card red">
+        <h2 style="font-size:20px">Hunt for</h2>
+        <ul>
+          <li class="r"><b>Web shells</b> and other hidden backdoor pages on exposed servers</li>
+          <li class="r">Theft of <b>passwords</b> and <b>connection details</b></li>
+          <li class="r">Theft of <b>ASP.NET machine keys</b></li>
+          <li class="r">Indicators tied to the <b>ARTEX</b> agentic offensive tool</li>
+        </ul>
+      </div>
+      <div class="card green">
+        <h2 style="font-size:20px">If compromised</h2>
+        <ul>
+          <li class="g">Clean up the server</li>
+          <li class="g"><b>Rotate the ASP.NET machine keys</b> so stolen keys stop working</li>
+          <li class="g">Patching closes the door; it does not remove someone already inside</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Who is affected</h2>
+    <div class="card">
+      <span class="pill">Microsoft IIS + ASP.NET on .NET Framework 3.5 / 4.x</span>
+      <span class="pill">Exchange Server</span>
+      <span class="pill">SharePoint Server</span>
+      <span class="pill">Third-party ASP.NET apps</span>
+      <p style="margin-top:12px;color:var(--mute)">Not affected by CVE-2026-142748: .NET Core, .NET 5 and later.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Primary sources</h2>
+    <div class="card links">
+      <a href="https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748">Microsoft Security Update Guide — CVE-2026-142748<span>msrc.microsoft.com</span></a>
+      <a href="https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/">Microsoft Security Blog — exploitation, mitigation &amp; Defender guidance (11 Dec 2026)<span>microsoft.com/security/blog</span></a>
+      <a href="https://www.microsoft.com/en-us/msrc/blog/2026/12/customer-guidance-for-the-out-of-band-iis-security-update-cve-2026-105519">Microsoft — guidance for the second IIS update, CVE-2026-105519<span>microsoft.com/msrc/blog</span></a>
+      <a href="https://www.slcyber.io/research/nemesiis">Searchlight Cyber — NemesIIS research (Adam Kues)<span>slcyber.io/research</span></a>
+      <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities catalog<span>cisa.gov</span></a>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>FlawPath</b> — how real software breaks, and how to fix it.</p>
+    <p>For education and defence only. This is a developing story; always check Microsoft's and CISA's pages for the latest. Facts on this page were checked on 12 December 2026.</p>
+  </footer>
+</div>
+</body>
+</html>
